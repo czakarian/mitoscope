@@ -115,7 +115,7 @@ for qname, alignments in reads.items():
 
     for variant in variants:
         ## default value if site not spanned
-        value = '-1'
+        value = ''
 
         for read in alignments:
             if variant.type == 'snv':
