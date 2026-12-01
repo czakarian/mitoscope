@@ -9,13 +9,18 @@ workflow NUMT_PIPELINE {
 
     main:
 
+        Channel.fromPath(params.reference)
+        .map { ref -> tuple(ref, file("${ref}.fai")) }
+        .first()
+        .set { ref_ch }
+
         MAKE_ROTATED_MT_REF(params.mt_ref)
         rotated_mt_ref_ch = MAKE_ROTATED_MT_REF.out
 
         MAKE_BLAST_DBS(params.reference, params.mt_ref, rotated_mt_ref_ch)
         blast_db_ch = MAKE_BLAST_DBS.out.blast_db
 
-        NUMT_DETECTION_SNIFFLES(samples, params.reference)
+        NUMT_DETECTION_SNIFFLES(samples, ref_ch)
 
         NUMT_DETECTION_INSERTIONS_TO_FASTA(NUMT_DETECTION_SNIFFLES.out.vcf)
 
@@ -39,5 +44,5 @@ workflow NUMT_PIPELINE {
             params.circos_bed
         )
 
-        NUMT_DETECTION_SUPPLEMENTARY(samples, params.reference)
+        NUMT_DETECTION_SUPPLEMENTARY(samples, ref_ch)
 }

@@ -1,6 +1,7 @@
 process VARIANT_CALLS_BALDUR {
 
     publishDir "${params.outdir}/${sample_id}/variants/", pattern: "*.baldur_del.txt", mode: 'copy'
+    // publishDir "${params.outdir}/${sample_id}/variants/", pattern: "*.baldur.vcf.gz", mode: 'copy'
     container params.baldur
     tag "${sample_id}"
 
@@ -303,8 +304,7 @@ process ANNOTATE_MUTSERVE_VCF {
 
 process VARIANT_CALLS_SNIFFLES {
 
-    //publishDir "${params.outdir}/${sample_id}/variants/sniffles/", mode: 'copy'
-    //publishDir "${params.outdir}/${sample_id}/variants/sniffles/assembly_to_ref", pattern: "*assembly.ref.sniffles*", mode: 'copy'
+    //publishDir "${params.outdir}/${sample_id}/variants/sniffles/", pattern: "*.vcf", mode: 'copy'
     container params.sniffles
     tag "${sample_id}"
 
@@ -320,7 +320,7 @@ process VARIANT_CALLS_SNIFFLES {
     """
     set -euo pipefail
 
-    sniffles --qc-output-all \
+    sniffles --qc-output-all --all-contigs \
     --minsvlen 5 \
     --minsupport ${params.min_sv_support} \
     --threads ${task.cpus} \
@@ -372,6 +372,7 @@ process COMBINE_SV_CALLS {
     """
     sniffles \
     --qc-output-all \
+    --all-contigs \
     --minsvlen 5 \
     --combine-low-confidence 0 \
     --combine-low-confidence-abs 0 \

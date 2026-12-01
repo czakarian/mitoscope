@@ -52,7 +52,7 @@ process NUMT_DETECTION_SNIFFLES {
 
     input:
     tuple val(sample_id), path(input_cram), path(input_cram_index)
-    path ref
+    tuple path(ref), path(ref_index)
 
     output:
     tuple val(sample_id), path("${sample_id}.numts.INS.sniffles.vcf"), emit: vcf
@@ -66,7 +66,8 @@ process NUMT_DETECTION_SNIFFLES {
     exec > >(tee -a "numt_detection.sniffles.log") 2>&1
 
 
-    sniffles \
+    /usr/bin/time -v sniffles \
+    --mosaic-include-germline \
     --reference ${ref} \
     --minsvlen 20 \
     --threads ${task.cpus} \
@@ -196,7 +197,7 @@ process NUMT_DETECTION_SUPPLEMENTARY {
 
     input:
     tuple val(sample_id), path(input_cram), path(input_cram_index)
-    path ref
+    tuple path(ref), path(ref_index)
 
     output:
     // tuple val(sample_id), path("${sample_id}.numts.SA.bam"), emit:bam
