@@ -6,10 +6,10 @@ task mt_assembly {
     String sample_id
     File filtered_fastq
     String platform
-    Int flye_iterations=10
-    Int num_downsampled_reads=100
-    Int flye_min_overlap=2500
-    Int flye_bp_tolerance=100
+    Int flye_iterations
+    Int num_downsampled_reads
+    Int flye_min_overlap
+    Int flye_bp_tolerance
   }
 
   Int threads = 2

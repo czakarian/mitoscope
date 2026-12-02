@@ -7,6 +7,7 @@ task kmer_selection {
     File fastq_file 
     File kmc_pre
     File kmc_suf
+    Int min_kmer_count
   }
 
   Int threads = 4
@@ -19,7 +20,7 @@ task kmer_selection {
     cp ~{kmc_pre} MT.k29.kmc_pre
     cp ~{kmc_suf} MT.k29.kmc_suf
 
-    kmc_tools -t~{threads} filter MT.k29 -ci1 ~{fastq_file} -fq -ci2500 /dev/stdout | tr ' ' '\t' | gzip > ~{sample_id}.kmer_selection.fastq.gz
+    kmc_tools -t~{threads} filter MT.k29 -ci1 ~{fastq_file} -fq -ci~{min_kmer_count} /dev/stdout | tr ' ' '\t' | gzip > ~{sample_id}.kmer_selection.fastq.gz
     echo $(($(zcat ~{sample_id}.kmer_selection.fastq.gz | wc -l) / 4)) > ~{sample_id}.kmer_read_count.txt
 
   >>>
@@ -119,10 +120,15 @@ task filter_numts {
     String sample_id
     File bam_file
     File bam_file_index
+    Boolean skip_methylation
+    Int max_sc_threshold
+    Float max_meth_threshold_per_read
   }
 
   Int threads = 1
   Int mem_gb = 4
+
+  String methylation_flag = if skip_methylation then "--skip-methylation" else ""
 
   command <<<
     set -euo pipefail
@@ -131,9 +137,9 @@ task filter_numts {
     export MPLCONFIGDIR="/tmp/mplconfig"
     mkdir -p $MPLCONFIGDIR
 
-    python3 ~{py_script} -i ~{bam_file} -o ~{sample_id} \
-    --max_sc_threshold 200 \
-    --max_meth_threshold 0.5
+    python3 ~{py_script} -i ~{bam_file} ~{methylation_flag} -o ~{sample_id} \
+    --max_sc_threshold ~{max_sc_threshold} \
+    --max_meth_threshold ~{max_meth_threshold_per_read}
 
   >>>
 

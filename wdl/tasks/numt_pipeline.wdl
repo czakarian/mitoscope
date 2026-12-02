@@ -5,6 +5,7 @@ task make_rotated_mt_ref {
     input {
         File py_script
         File mt_ref
+        Int mt_ref_shift
     }
 
     Int threads = 1
@@ -13,7 +14,7 @@ task make_rotated_mt_ref {
     command <<<
         set -euo pipefail
 
-        python3 ~{py_script} -i ~{mt_ref} -o MT_rotated.fasta
+        python3 ~{py_script} -s ~{mt_ref_shift} -i ~{mt_ref} -o MT_rotated.fasta
     >>>
 
     output {
@@ -43,9 +44,13 @@ task make_blast_dbs {
     command <<<
         set -euo pipefail
 
-        makeblastdb -in ~{hg38_ref} -dbtype nucl -out blast/hg38
-        makeblastdb -in ~{mt_ref} -dbtype nucl -out blast/mt
-        makeblastdb -in ~{mt_ref_rotated} -dbtype nucl -out blast/mt_rotated
+        cp ~{hg38_ref} hg38_with_mt_rt.fasta
+        cp ~{mt_ref} mt_with_mt_rt.fasta
+        cat ~{mt_ref_rotated} >> hg38_with_mt_rt.fasta
+        cat ~{mt_ref_rotated} >> mt_with_mt_rt.fasta
+
+        makeblastdb -in hg38_with_mt_rt.fasta -dbtype nucl -out blast/hg38
+        makeblastdb -in mt_with_mt_rt.fasta -dbtype nucl -out blast/mt
 
         tar -czvf blast.tar.gz blast/
 
@@ -70,7 +75,8 @@ task numt_detection_sniffles {
         String sample_id
         File input_bam
         File input_bam_index
-        File ref
+        File hg38_ref
+        File hg38_ref_index
     }
 
     Int threads = 4
@@ -80,8 +86,9 @@ task numt_detection_sniffles {
     command <<<
         set -euo pipefail
 
-        sniffles \
-        --reference ~{ref} \
+        /usr/bin/time -v sniffles \
+        --mosaic-include-germline \
+        --reference ~{hg38_ref} \
         --minsvlen 20 \
         --threads ~{threads} \
         --input ~{input_bam} \
@@ -98,7 +105,7 @@ task numt_detection_sniffles {
         disks: "local-disk " + disk_size + " SSD"
         preemptible: 1
         maxRetries: 1
-        docker: "quay.io/biocontainers/sniffles:2.6.2--pyhdfd78af_0"
+        docker: "quay.io/biocontainers/sniffles:2.8.0--pyhdfd78af_1"
     }
 }
 
@@ -150,13 +157,11 @@ task numt_detection_insertions_blast {
         tar -xvf ~{blast_db_tar} -C "blast_dir" 
 
         blastn -query ~{input_fasta} -out "~{sample_id}.numts.INS.blast.txt" -db "blast_dir/blast/mt" -word_size 25 -outfmt 6 -num_threads ~{threads} -task blastn -perc_identity 95
-        blastn -query ~{input_fasta} -out "~{sample_id}.numts.INS.blast.rotated.txt" -db "blast_dir/blast/mt_rotated" -word_size 25 -outfmt 6 -num_threads ~{threads} -task blastn -perc_identity 95
 
     >>>
 
     output {
         File blast_output =  "~{sample_id}.numts.INS.blast.txt"
-        File blast_rotated_output =  "~{sample_id}.numts.INS.blast.rotated.txt"
     }
 
     runtime {
@@ -206,6 +211,7 @@ task numt_detection_mtdna_insertions_blast_check {
         String sample_id
         File input_fasta
         File blast_db_tar
+        Int mt_ref_shift
     }
 
     Int threads = 2
@@ -217,11 +223,33 @@ task numt_detection_mtdna_insertions_blast_check {
         mkdir "blast_dir"
         tar -xvf ~{blast_db_tar} -C "blast_dir" 
 
-        blastn -query ~{input_fasta} -db "blast_dir/blast/hg38" -word_size 25 -outfmt 6 -num_threads ~{threads} -task blastn -perc_identity 95 -max_target_seqs 1 | awk '$2 == "chrM"' > "~{sample_id}.numts.INS.blast.mtDNA.txt"
-        
+        blastn -query ~{input_fasta} -db "blast_dir/blast/hg38" -word_size 25 -outfmt 6 -num_threads ~{threads} -task blastn -perc_identity 95 -max_target_seqs 1 \
+        | awk '$2 == "chrM" || $2 == "MT_rotated_~{mt_ref_shift}"' > "~{sample_id}.numts.INS.blast.mtDNA.txt"
+
+        ### rotate back any blast hits to the rotated mt reference back to original position 
+        awk '{
+            if ($9 > $10) {
+                start = $10
+                end = $9
+            } else {
+                start = $9
+                end = $10
+            }
+            if ($2 != "chrM") {
+                $2 = "chrM"
+                start_v2 = (start + ~{mt_ref_shift}) % 16569
+                end_v2 = (end + ~{mt_ref_shift}) % 16569
+            } else {
+                start_v2 = start
+                end_v2 = end
+            }
+            $9 = start_v2
+            $10 = end_v2
+            print
+        }' "~{sample_id}.numts.INS.blast.mtDNA.txt" >  "~{sample_id}.numts.INS.blast.mtDNA.rotated.txt"
+
         echo -e "nuc_chrom\tnuc_position\tmt_start\tmt_end\tDR\tDV\tAF" > "~{sample_id}.numts.INS.tsv"
-        awk '{split($1, id_parts, "-"); print id_parts[1]"\t"id_parts[2]"\t"$9"\t"$10"\t"id_parts[3]"\t"id_parts[4]"\t"id_parts[4]/(id_parts[3]+id_parts[4])}' "~{sample_id}.numts.INS.blast.mtDNA.txt" >> "~{sample_id}.numts.INS.tsv"
-        
+        awk '{split($1, id_parts, "-"); print id_parts[1]"\t"id_parts[2]"\t"$9"\t"$10"\t"id_parts[3]"\t"id_parts[4]"\t"id_parts[4]/(id_parts[3]+id_parts[4])}' "~{sample_id}.numts.INS.blast.mtDNA.rotated.txt" >> "~{sample_id}.numts.INS.tsv"
     >>>
 
     output {
@@ -279,6 +307,8 @@ task numt_detection_supplementary {
         File input_bam
         File input_bam_index
         File hg38_ref
+        File hg38_ref_index
+        Int numt_split_minsupport
     }
 
     Int threads = 1
@@ -288,7 +318,7 @@ task numt_detection_supplementary {
     command <<<
         set -euo pipefail
 
-        python3 ~{py_script} -i ~{input_bam} -o ~{sample_id} -r ~{hg38_ref}
+        python3 ~{py_script} -i ~{input_bam} -o ~{sample_id} -r ~{hg38_ref} -m ~{numt_split_minsupport}
     >>>
 
     output {

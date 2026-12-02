@@ -8,15 +8,15 @@ task baldur {
     File input_bam_index
     File mt_ref
     File mt_ref_index
-    ## baldur-specific parameters
-    Int deletion_size_limit=25
-    Float indel_threshold=0.1
-    Float snv_hard_threshold=0.0005
-    Float snv_soft_threshold=0.0025
-    Int homopolymer_limit=5
-    Int mapq_threshold=20
-    Int base_qual_threshold=20
-    Int max_indel_base_qual=30
+    ## defaults
+    Int deletion_size_limit
+    Float indel_threshold
+    Float snv_hard_threshold
+    Float snv_soft_threshold
+    Int homopolymer_limit
+    Int mapq_threshold
+    Int base_qual_threshold
+    Int max_indel_base_qual
   }
 
   Int threads = 4
@@ -61,6 +61,7 @@ task normalize_vcf {
   input {
     String sample_id
     File baldur_vcf
+    Float snv_soft_threshold
   }
 
   Int threads = 1
@@ -69,9 +70,10 @@ task normalize_vcf {
   command <<<
     set -euo pipefail
 
-    bcftools norm --multiallelics -both ~{baldur_vcf} \
-    | bcftools norm --atomize --atom-overlaps . \
-    | bcftools view -f PASS -Oz -o ~{sample_id}.baldur.norm.vcf.gz 
+    bcftools norm --no-version --multiallelics -both ~{baldur_vcf} \
+    | bcftools norm --no-version --atomize --atom-overlaps . \
+    | bcftools annotate -x INFO/DP,INFO/INDEL \
+    | bcftools view --no-version -i "FMT/HPL>=~{snv_soft_threshold}" -f PASS -Oz -o ~{sample_id}.baldur.norm.vcf.gz 
 
     bcftools index --tbi ~{sample_id}.baldur.norm.vcf.gz  
 
@@ -93,48 +95,6 @@ task normalize_vcf {
 
 }
 
-task pull_mitomap_annos {
-
-  input {
-    File py_script
-    String sample_id
-    File baldur_norm_vcf
-    File baldur_norm_vcf_index
-    File mitomap_anno_file
-  }
-
-  Int threads = 1
-  Int mem_gb = 2
-
-  command <<<
-    set -euo pipefail
-
-    # set up temp cache directory for matplotlib
-    export MPLCONFIGDIR=/tmp/mplconfig
-    mkdir -p $MPLCONFIGDIR
-
-    python3 ~{py_script} \
-    --input ~{baldur_norm_vcf} \
-    --output ~{sample_id} \
-    --annotations ~{mitomap_anno_file} \
-    --caller baldur 
-  >>>
-
-  output {
-    File mitomap_txt= "~{sample_id}.mitomap.txt"
-    File heteroplasmy_plot = "~{sample_id}.heteroplasmy.png"
-
-  }
-
-  runtime {
-    cpu: threads
-    memory: mem_gb + " GB"
-    preemptible: 1
-    maxRetries: 1
-    docker: "czakarian/mitoscope-python:1.0"
-  }
-
-}
 
 task run_vep {
 
@@ -144,6 +104,9 @@ task run_vep {
         File baldur_norm_vcf_index
         File mt_ref
         File vep_cache_dir_tar
+        File vep_plugin_dir_tar
+        File gnomad_vcf
+        File gnomad_vcf_index
     }
 
     Int threads = 2
@@ -154,8 +117,10 @@ task run_vep {
 
         mkdir "vep_dir"
         tar -xvf ~{vep_cache_dir_tar} -C "vep_dir" 
+        tar -xvf ~{vep_plugin_dir_tar} -C "vep_dir" 
 
         vep --input_file ~{baldur_norm_vcf} \
+        --safe \
         --cache \
         --dir_cache "vep_dir/vep" \
         --offline \
@@ -170,7 +135,10 @@ task run_vep {
         --biotype \
         --no_stats \
         --allow_non_variant \
-        --distance 0
+        --distance 0 \
+        --dir_plugins "vep_dir/vep_plugins"  \
+        --plugin gnomADMt,file=~{gnomad_vcf},fields=AN:AC_hom:AC_het:AF_hom:AF_het:max_hl
+            
 
         tabix -p vcf ~{sample_id}.vep.vcf.gz
 
@@ -195,28 +163,73 @@ task add_mitomap_to_vcf {
         String sample_id
         File input_vcf
         File input_vcf_index
-        File mitomap_txt
+        File mitomap_anno_file
+        File mitomap_anno_file_index
     }
 
     Int threads = 2
     Int mem_gb = 2
 
     command <<<
-    
-        cut -f 1-5,35 ~{mitomap_txt} | tail +2 > subset_mitomap.tab
-        bgzip subset_mitomap.tab
-        tabix -s1 -b2 -e2 subset_mitomap.tab.gz
 
-        echo '##INFO=<ID=MITOMAP,Number=1,Type=String,Description="Annotations from MITOMAP. Format: Gene.Name|Gene.Type|Amino.Acid.Change|GB.Freq.FL|GB.Freq.CR|GB.Seqs.FL|GB.Seqs.CR|Homoplasmy|Heteroplasmy|Disease.Status|References|Additional.Annotations|MitoTIP">' > header.txt
+      echo '##INFO=<ID=MITOMAP_Disease,Number=A,Type=String,Description="MITOMAP associated diseases.">
+      ##INFO=<ID=MITOMAP_Disease_Status,Number=A,Type=String,Description="MITOMAP disease status.">
+      ##INFO=<ID=MITOMAP_GenBank_AC,Number=A,Type=Float,Description="MITOMAP GenBank sample count.">
+      ##INFO=<ID=MITOMAP_GenBank_AF,Number=A,Type=Float,Description="MITOMAP GenBank population allele frequency.">' > header.txt
+      
+      bcftools annotate --no-version ~{input_vcf} \
+          -c CHROM,POS,REF,ALT,INFO/MITOMAP_Disease,INFO/MITOMAP_Disease_Status,INFO/MITOMAP_GenBank_AC,INFO/MITOMAP_GenBank_AF \
+          --annotations ~{mitomap_anno_file} \
+          --header-lines header.txt \
+          --threads ~{threads} \
+          --output-type z \
+          --write-index=tbi \
+          --output ~{sample_id}.mt.baldur.mitomap.vcf.gz 
+    >>>
 
-        bcftools annotate ~{input_vcf} \
-            -c CHROM,POS,-,REF,ALT,INFO/MITOMAP \
-            --annotations subset_mitomap.tab.gz \
-            --header-lines header.txt \
-            --threads ~{threads} \
-            --output-type z \
-            --write-index=tbi \
-            --output ~{sample_id}.mt.baldur.annotated.vcf.gz 
+    output {
+        File out_vcf = "~{sample_id}.mt.baldur.mitomap.vcf.gz"
+        File out_vcf_index = "~{sample_id}.mt.baldur.mitomap.vcf.gz.tbi"
+    }
+
+    runtime {
+        cpu: threads
+        memory: mem_gb + " GB"
+        preemptible: 1
+        maxRetries: 1
+        docker: "quay.io/biocontainers/bcftools:1.21--h3a4d415_1"
+    }
+}
+
+task add_helix_to_vcf {
+    input {
+        String sample_id
+        File input_vcf
+        File input_vcf_index
+        File helix_anno_file
+        File helix_anno_file_index
+    }
+
+    Int threads = 2
+    Int mem_gb = 2
+
+    command <<<
+
+      echo '##INFO=<ID=Helix_Counts_Hom,Number=A,Type=String,Description="HelixMTdb homoplasmic population sample count.">
+      ##INFO=<ID=Helix_AF_Hom,Number=A,Type=String,Description="HelixMTdb homoplasmic population allele frequency.">
+      ##INFO=<ID=Helix_Counts_Het,Number=A,Type=String,Description="HelixMTdb heteroplasmic population sample count.">
+      ##INFO=<ID=Helix_AF_Het,Number=A,Type=String,Description="HelixMTdb heteroplasmic population allele frequency.">
+      ##INFO=<ID=Helix_max_ARF,Number=A,Type=String,Description="HelixMTdb maximum heteroplasmy fraction across heteroplasmic samples.">
+      ##INFO=<ID=Helix_mean_ARF,Number=A,Type=String,Description="HelixMTdb average heteroplasmy fraction across heteroplasmic samples.">' > header.txt
+      
+      bcftools annotate --no-version ~{input_vcf} \
+          -c CHROM,POS,REF,ALT,INFO/Helix_Counts_Hom,INFO/Helix_AF_Hom,INFO/Helix_Counts_Het,INFO/Helix_AF_Het,INFO/Helix_max_ARF,INFO/Helix_mean_ARF \
+          --annotations ~{helix_anno_file} \
+          --header-lines header.txt \
+          --threads ~{threads} \
+          --output-type z \
+          --write-index=tbi \
+          --output ~{sample_id}.mt.baldur.annotated.vcf.gz 
     >>>
 
     output {
@@ -233,6 +246,46 @@ task add_mitomap_to_vcf {
     }
 }
 
+
+task plot_heteroplasmy {
+
+    input {
+      File py_script
+      String sample_id
+      File anno_vcf
+      File anno_vcf_index
+    }
+
+    Int threads = 1
+    Int mem_gb = 2
+
+    command <<<
+      set -euo pipefail
+
+      # set up temp cache directory for matplotlib
+      export MPLCONFIGDIR=/tmp/mplconfig
+      mkdir -p $MPLCONFIGDIR
+
+      python3 ~{py_script} \
+      --input ~{anno_vcf} \
+      --output_prefix ~{sample_id}
+
+    >>>
+
+    output {
+      File heteroplasmy_plot = "~{sample_id}.heteroplasmy.png"
+    }
+
+    runtime {
+      cpu: threads
+      memory: mem_gb + " GB"
+      preemptible: 1
+      maxRetries: 1
+      docker: "czakarian/mitoscope-python:1.0"
+    }
+
+}
+
 task sniffles {
 
   input {
@@ -241,9 +294,8 @@ task sniffles {
     File input_bam_index
     File mt_ref
     File mt_ref_index
-    ## sniffles specific parameters
-    Int min_sv_support=4
-
+    ## defaults
+    Int min_sv_support
   }
 
   Int threads = 2
@@ -252,7 +304,7 @@ task sniffles {
   command <<<
     set -euo pipefail
 
-    sniffles --qc-output-all \
+    sniffles --qc-output-all --all-contigs \
     --minsvlen 5 \
     --minsupport ~{min_sv_support} \
     --threads ~{threads} \
@@ -273,7 +325,7 @@ task sniffles {
     memory: mem_gb + " GB"
     preemptible: 1
     maxRetries: 1
-    docker: "quay.io/biocontainers/sniffles:2.6.2--pyhdfd78af_0"
+    docker: "quay.io/biocontainers/sniffles:2.8.0--pyhdfd78af_1"
   }
 
 }
@@ -283,8 +335,8 @@ task filter_sniffles {
   input {
     String sample_id
     File sniffles_vcf
-    ## sniffles specific parameters
-    Int min_sv_support=4
+    ## defaults
+    Int min_sv_support
 
   }
 
@@ -349,6 +401,52 @@ task mutserve {
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/mutserve:2.0.3--hdfd78af_0"
+  }
+
+}
+
+
+task read_variant_matrix {
+
+  input {
+    File py_script
+    String sample_id
+    File input_bam
+    File input_bam_index
+    File baldur_norm_vcf
+    File baldur_norm_vcf_index
+    File mt_ref
+    File mt_ref_index
+  }
+
+  Int threads = 1
+  Int mem_gb = 4
+
+  command <<<
+    set -euo pipefail
+
+    # set up temp cache directory for matplotlib
+    export MPLCONFIGDIR=/tmp/mplconfig
+    mkdir -p $MPLCONFIGDIR
+
+    python3 ~{py_script} \
+    --bam ~{input_bam} \
+    --vcf ~{baldur_norm_vcf} \
+    --output ~{sample_id} \
+    --ref ~{mt_ref}
+  >>>
+
+  output {
+    File snv_indel_csv = "~{sample_id}.snv_indel.csv"
+    File del_csv = "~{sample_id}.deletions.csv"
+  }
+
+  runtime {
+    cpu: threads
+    memory: mem_gb + " GB"
+    preemptible: 1
+    maxRetries: 1
+    docker: "czakarian/mitoscope-python:1.0"
   }
 
 }

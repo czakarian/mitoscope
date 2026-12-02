@@ -247,61 +247,6 @@ process VARIANT_CALLS_MUTSERVE {
     """
 }
 
-process NORMALIZE_MUTSERVE_VCF {
-    
-    publishDir "${params.outdir}/${sample_id}/variants/mutserve/", mode: 'copy'
-    container params.bcftools
-    tag "${sample_id}"
-
-    input:
-    tuple val(sample_id), path(mutserve_vcf)
-
-    output:
-    tuple val(sample_id), 
-        path("${mutserve_vcf.getBaseName(2)}.norm.vcf.gz"), 
-        path("${mutserve_vcf.getBaseName(2)}.norm.vcf.gz.tbi"), emit: norm_vcf
-
-    script:
-    """
-    set -euo pipefail
-
-    bcftools norm --multiallelics -both ${mutserve_vcf} | bcftools norm --atomize | bcftools view -f PASS -Oz -o ${mutserve_vcf.getBaseName(2)}.norm.vcf.gz
-    bcftools index --tbi ${mutserve_vcf.getBaseName(2)}.norm.vcf.gz
-    """
-
-}
-
-process ANNOTATE_MUTSERVE_VCF {
-    
-    publishDir "${params.outdir}/${sample_id}/variants/mutserve/", mode: 'copy'
-    container params.python
-    tag "${sample_id}"
-
-    input:
-    tuple val(sample_id), path(mutserve_norm_vcf), path(mutserve_norm_vcf_index)
-    path mitomap_anno_file
-
-    output:
-    path("${mutserve_norm_vcf.getBaseName(2)}.annotated.txt")
-    path("${mutserve_norm_vcf.getBaseName(2)}.heteroplasmy.png") 
-
-    script:
-    """
-    set -euo pipefail
-
-    # set up temp cache directory for matplotlib
-    export MPLCONFIGDIR=${params.mplconfigdir}
-    mkdir -p \$MPLCONFIGDIR
-
-    annotate.py \
-    --input ${mutserve_norm_vcf} \
-    --annotations ${mitomap_anno_file} \
-    --caller mutserve 
-    """
-
-
-}
-
 process VARIANT_CALLS_SNIFFLES {
 
     //publishDir "${params.outdir}/${sample_id}/variants/sniffles/", pattern: "*.vcf", mode: 'copy'
