@@ -445,7 +445,7 @@ workflow mitoscope {
 
       File? numt_supplementary_output_tsv_raw = numt_detection_supplementary_call.supplementary_numt_raw_tsv
       File? numt_supplementary_output_tsv_filtered = numt_detection_supplementary_call.supplementary_numt_filtered_tsv
-      File? numt_supplementary_output_bam = numt_detection_supplementary_call.supplementary_numt_numt_bam
+      File? numt_supplementary_output_bam = numt_detection_supplementary_call.supplementary_numt_bam
 
     }
 
