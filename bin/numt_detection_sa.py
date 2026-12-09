@@ -21,18 +21,18 @@ def get_alignments(read_group):
     for i in read_group:
         if i.is_reverse:
             q_start = i.query_length - i.query_alignment_end
-            q_end = i.query_length - i.query_alignment_start - 1
+            q_end = i.query_length - i.query_alignment_start - 1 ## correct exclusive to inclusive
         else:
             q_start = i.query_alignment_start
-            q_end = i.query_alignment_end - 1
+            q_end = i.query_alignment_end - 1 ## correct exclusive to inclusive
 
         alignments.append({
             'chrom': i.reference_name,
             'type': 0 if i.reference_name == 'chrM' else 1,
             'q_start': q_start,
             'q_end': q_end,
-            'ref_start': i.reference_start,
-            'ref_end': i.reference_end,
+            'ref_start': i.reference_start + 1, ## correct for pysam 0-based -> 1-based
+            'ref_end': i.reference_end, ## leave as is to correct from 0-based to 1-based since this reports 1 past last residue
             'reverse': i.is_reverse
         })
     return alignments
@@ -72,15 +72,15 @@ def get_junctions(alignments):
     mt_bp_1 = -1
     mt_bp_2 = -1
 
-    # Assign the two junctions // add 1bp to convert to 1-based output
+    # Assign the two junctions
     if len(junctions) >= 1:
         nuc_chrom = junctions[0]['nuc_chrom']
-        nuc_bp_1 = junctions[0]['nuc_bp'] + 1
-        mt_bp_1 = junctions[0]['mt_bp'] + 1
+        nuc_bp_1 = junctions[0]['nuc_bp']
+        mt_bp_1 = junctions[0]['mt_bp']
 
     if len(junctions) >= 2:
-        nuc_bp_2 = junctions[1]['nuc_bp'] + 1
-        mt_bp_2 = junctions[1]['mt_bp'] + 1
+        nuc_bp_2 = junctions[1]['nuc_bp']
+        mt_bp_2 = junctions[1]['mt_bp']
 
     ## for 2 junctions, order according to nuc breakpoints for consistency between calls
     if len(junctions) == 1:
@@ -123,6 +123,7 @@ def process_read_group(read_group, fw):
 input_file = args.input
 output_prefix = args.output
 ref_file = args.reference
+minsupport = args.minsupport
 
 df = pd.DataFrame(columns=['nuc_chrom', 'nuc_position1', 'mt_position1', 'nuc_position2', 'mt_position2'])
 
@@ -156,7 +157,7 @@ if junctions:
 
 
 df_collapsed = df.groupby(df.columns.tolist(), dropna=False).size().reset_index(name='read_count')
-df_collapsed_filt = df_collapsed[(df_collapsed['read_count'] >= int(args.minsupport))]
+df_collapsed_filt = df_collapsed[(df_collapsed['read_count'] >= int(minsupport))]
 
 df_collapsed.to_csv(output_prefix + '.numts.SA.raw.tsv', sep='\t', index=False)
 df_collapsed_filt.to_csv(output_prefix + '.numts.SA.tsv', sep='\t', index=False)
