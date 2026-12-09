@@ -78,7 +78,7 @@ workflow mitoscope {
 
         ## numt calling
         Int mt_ref_shift = 8000
-        Int numt_split_minsupport = 4
+        Int numt_split_minsupport = 2
     }
 
     Map[String, File] minimap_index_map = {
@@ -375,12 +375,20 @@ workflow mitoscope {
               circos_bed = circos_bed,
         }
 
-        call numt_pipeline.numt_detection_supplementary {
+        call numt_pipeline.numt_detection_supplementary_select {
             input:
-              py_script = script_numt_detection_sa_py,
               sample_id = sample_id,
               input_bam = bam_file,
               input_bam_index = bam_file_index,
+              hg38_ref = hg38_ref,
+              hg38_ref_index = hg38_ref_index,
+        }
+
+        call numt_pipeline.numt_detection_supplementary_call {
+            input:
+              py_script = script_numt_detection_sa_py,
+              sample_id = sample_id,
+              input_bam = numt_detection_supplementary_select.bam,
               hg38_ref = hg38_ref,
               hg38_ref_index = hg38_ref_index,
               numt_split_minsupport = numt_split_minsupport
@@ -415,11 +423,14 @@ workflow mitoscope {
 
       Array[File] mt_assembly_output = mt_assembly.mt_assembly_dir
 
+      File mt_snv_indel_vcf_raw = baldur.baldur_vcf
       File mt_snv_indel_vcf = add_helix_to_vcf.out_vcf
       File mt_snv_indel_vcf_index = add_helix_to_vcf.out_vcf_index
+      
       File mt_sv_lt50_vcf = filter_sniffles.sniffles_svlen5_vcf
       File mt_sv_gt50_vcf = filter_sniffles.sniffles_svlen50_vcf
       File? mt_deletion_calls_baldur = baldur.baldur_dels
+      
       File read_variant_matrix_snv_indels = read_variant_matrix.snv_indel_csv
       File read_variant_matrix_deletions = read_variant_matrix.del_csv
 
@@ -428,8 +439,13 @@ workflow mitoscope {
       File? mt_methylation_ont = meth_freq_ont.bedmethyl_CG
       File? mt_methylation_pb= meth_freq_pb.bed
 
-      File? numt_insertion_output = numt_detection_mtdna_insertions_blast_check.tsv_output
-      File? numt_supplementary_output = numt_detection_supplementary.supplementary_numt_tsv
+      File? numt_insertion_output_fasta = numt_detection_mtdna_insertions_to_fasta.fasta
+      File? numt_insertion_output_tsv = numt_detection_mtdna_insertions_blast_check.tsv_output
+      File? numt_insertion_output_blast = numt_detection_mtdna_insertions_blast_check.blast_output
+
+      File? numt_supplementary_output_tsv_raw = numt_detection_supplementary_call.supplementary_numt_raw_tsv
+      File? numt_supplementary_output_tsv_filtered = numt_detection_supplementary_call.supplementary_numt_filtered_tsv
+      File? numt_supplementary_output_bam = numt_detection_supplementary_call.supplementary_numt_numt_bam
 
     }
 

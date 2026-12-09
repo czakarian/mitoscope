@@ -300,12 +300,45 @@ task numt_detection_plot {
     }
 }
 
-task numt_detection_supplementary {
+task numt_detection_supplementary_select {
+    input {
+        String sample_id
+        File input_bam
+        File input_bam_index
+        File hg38_ref
+        File hg38_ref_index
+    }
+
+    Int threads = 4
+    Int mem_gb = 8
+    Int disk_size = ceil(size(input_bam, "GB") * 4)
+
+    command <<<
+        set -euo pipefail
+        
+        samtools view -u -e '([SA]=~"chrM") || (rname == "chrM" && [SA])' -@~{threads} --reference ~{hg38_ref} ~{input_bam} | samtools sort -n -@~{threads} -o ~{sample_id}.SA_filtered.sortedbyname.bam
+    >>>
+
+    output {
+        File bam = "~{sample_id}.SA_filtered.sortedbyname.bam"
+    }
+
+    runtime {
+        cpu: threads
+        memory: mem_gb + " GB"
+        disks: "local-disk " + disk_size + " SSD"
+        preemptible: 1
+        maxRetries: 1
+        docker: "quay.io/biocontainers/samtools:1.21--h96c455f_1"
+    }
+
+}
+
+task numt_detection_supplementary_call {
     input {
         File py_script
         String sample_id
         File input_bam
-        File input_bam_index
         File hg38_ref
         File hg38_ref_index
         Int numt_split_minsupport
@@ -322,7 +355,9 @@ task numt_detection_supplementary {
     >>>
 
     output {
-        File supplementary_numt_tsv = "~{sample_id}.numts.SA.tsv"
+        File supplementary_numt_raw_tsv = "~{sample_id}.numts.SA.raw.tsv"
+        File supplementary_numt_filtered_tsv = "~{sample_id}.numts.SA.tsv"
+        File supplementary_numt_bam = "~{sample_id}.numts.SA.bam"
     }
 
     runtime {

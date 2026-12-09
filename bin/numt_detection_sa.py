@@ -2,7 +2,6 @@
 
 import argparse
 import pysam
-import re
 import pandas as pd
 
 def get_args():
@@ -10,136 +9,154 @@ def get_args():
     parser.add_argument("-i", "--input", help="File path of input bam.", required=True)
     parser.add_argument("-o", "--output", help="Optional output prefix", required=True)
     parser.add_argument("-r", "--reference", help="Optional reference for cram files", required=False)
-    parser.add_argument("-m", "--minsupport", help="Minimum required read support for a NUMT candidate", required=False, default=4)
+    parser.add_argument("-m", "--minsupport", help="Minimum required read support for a NUMT candidate", required=False, default=2)
     return parser.parse_args()
-
 args = get_args()
 
-def get_cigar_counts(cigar):
-    """
-    Count all operations in a CIGAR string.
-    Args:
-        cigar (str): A CIGAR string (e.g., "10M5I3D").
-    Returns:
-        dict: A dictionary with counts of each operation.
-    """
-    counts = {'M': 0, 'I': 0, 'D': 0, 'N': 0, 'S': 0, 'H': 0}
-    
-    # Regular expression to find all operations and their counts
-    matches = re.findall(r'(\d+)([MIDNSH])', cigar)
-    
-    for count, operation in matches:
-        counts[operation] += int(count)
-    
-    return counts
+def get_alignments(read_group):
+
+    read_group.sort(key=lambda x: x.query_length - x.query_alignment_end if x.is_reverse else x.query_alignment_start)
+
+    alignments = []
+    for i in read_group:
+        if i.is_reverse:
+            q_start = i.query_length - i.query_alignment_end
+            q_end = i.query_length - i.query_alignment_start - 1
+        else:
+            q_start = i.query_alignment_start
+            q_end = i.query_alignment_end - 1
+
+        alignments.append({
+            'chrom': i.reference_name,
+            'type': 0 if i.reference_name == 'chrM' else 1,
+            'q_start': q_start,
+            'q_end': q_end,
+            'ref_start': i.reference_start,
+            'ref_end': i.reference_end,
+            'reverse': i.is_reverse
+        })
+    return alignments
+
+def get_junctions(alignments):
+
+    junctions = []
+    for a, b in zip(alignments[:-1], alignments[1:]):
+
+        if a['type'] == b['type']:
+            continue
+
+        ## adjust boundaries if there is overlap of used query seq (reduce from chrM alignment)
+        overlap = a['q_end'] - b['q_start'] + 1
+        if overlap < 0:
+            overlap = 0
+
+        # Reference boundary of first and second alignment
+        bp_a = a['ref_start'] if a['reverse'] else a['ref_end']
+        bp_b = b['ref_end'] if b['reverse'] else b['ref_start']
+
+        if a['type'] == 1:
+            nuc_bp = bp_a
+            mt_bp = bp_b - overlap if b['reverse'] else bp_b + overlap
+        else:
+            mt_bp = bp_a + overlap if a['reverse'] else bp_a - overlap
+            nuc_bp = bp_b
+
+        junctions.append({
+            'nuc_chrom': a['chrom'] if a['type'] == 1 else b['chrom'],
+            'nuc_bp': nuc_bp,
+            'mt_bp': mt_bp
+        })
+
+    nuc_bp_1 = -1
+    nuc_bp_2 = -1
+    mt_bp_1 = -1
+    mt_bp_2 = -1
+
+    # Assign the two junctions // add 1bp to convert to 1-based output
+    if len(junctions) >= 1:
+        nuc_chrom = junctions[0]['nuc_chrom']
+        nuc_bp_1 = junctions[0]['nuc_bp'] + 1
+        mt_bp_1 = junctions[0]['mt_bp'] + 1
+
+    if len(junctions) >= 2:
+        nuc_bp_2 = junctions[1]['nuc_bp'] + 1
+        mt_bp_2 = junctions[1]['mt_bp'] + 1
+
+    ## for 2 junctions, order according to nuc breakpoints for consistency between calls
+    if len(junctions) == 1:
+        row = [nuc_chrom, nuc_bp_1, mt_bp_1, -1, -1]
+    elif nuc_bp_1 < nuc_bp_2:
+        row = [nuc_chrom, nuc_bp_1, mt_bp_1, nuc_bp_2, mt_bp_2]
+    else:
+        row = [nuc_chrom, nuc_bp_2, mt_bp_2, nuc_bp_1, mt_bp_1]
+
+    return row
+
+
+def process_read_group(read_group, fw):
+
+    ### skip reads that have more than 4 alignments (more likely artifacts)
+    if len(read_group) <= 4:
+
+        ## get set of unique contigs
+        contigs = set()
+        for align in read_group:
+            contigs.add(align.reference_name)
+
+        ## include if chrM and a nuclear chrom (no more than 1 nuc chrom tho)
+        if len(contigs) == 2 and 'chrM' in contigs:
+            #### get alignments in order according to placement in query seq
+            alignments = get_alignments(read_group)
+
+            #### get junctions
+            junctions = get_junctions(alignments)
+
+            for read in read_group:
+                fw.write(read)
+        
+            return junctions
+        else:
+            return None
+    else:
+        return None
 
 input_file = args.input
 output_prefix = args.output
 ref_file = args.reference
 
-df = pd.DataFrame(columns=['nuc_chrom', 'nuc_position1', 'nuc_position2', 'mt_start', 'mt_end'])
-
-breakend_dict = {}
+df = pd.DataFrame(columns=['nuc_chrom', 'nuc_position1', 'mt_position1', 'nuc_position2', 'mt_position2'])
 
 fr = pysam.AlignmentFile(input_file, 'rc', reference_filename=ref_file)
 fw = pysam.AlignmentFile(output_prefix + ".numts.SA.bam", 'wb', template=fr)
 
-for read in fr.fetch('chrM'):
-    write = False
-    if read.has_tag('SA:Z'):
-        splits = read.get_tag('SA:Z').split(';')
-        splits.remove('')
-        for part in splits:
-            if part != '':
-                chrom = part.split(',')[0]
-                if chrom != 'chrM':
-                    write = True
-        if write:
-            fw.write(read)
+read_group = []
+current_name = None
+first_read = True
+for r in fr:
+    if r.query_name != current_name and not first_read:
 
-            cigar_counts = get_cigar_counts(read.cigarstring)
-            reference_consuming = cigar_counts['M'] + cigar_counts['D']
+        ## process the group of aligments associated with the read
+        junctions = process_read_group(read_group, fw)
+        if junctions:
+            df.loc[len(df)] = junctions
 
+        # reset for the new read
+        current_name = r.query_name
+        read_group = [r]
+    else:
+        read_group.append(r)
+        if first_read:
+            current_name = r.query_name
+            first_read = False
 
-            leading_sc = re.match(r'^(\d+)[SH]', read.cigarstring)
-            leading_sc_int = -1
-            trailing_sc = re.search(r'(\d+)[SH]$', read.cigarstring)
-            trailing_sc_int = -1
-
-            if trailing_sc:
-                mt_breakend_end = read.reference_start + reference_consuming
-                trailing_sc_int = int(trailing_sc[1])
-            else:
-                trailing_sc_int = 0
-                mt_breakend_end = -1
-                nuc_end_chrom = -1
-                nuc_end_pos = -1
-
-            if leading_sc:
-                mt_breakend_start = read.reference_start
-                leading_sc_int = int(leading_sc[1])
-            else:
-                leading_sc_int = 0
-                mt_breakend_start = -1
-                nuc_start_chrom = -1
-                nuc_start_pos = -1
-
-            print(f'trailing sc: {trailing_sc_int}')
-            print(f'leading sc: {leading_sc_int}')
-            print(read.reference_start)
-            print(read.cigarstring)
-            print(read.get_tag('SA:Z').split(';'))
-
-            if len(splits) == 1:
-                sa_chrom, sa_pos, sa_strand, sa_cigar, *_ = splits[0].split(",")
-                sa_cigar_counts = get_cigar_counts(sa_cigar)
-                sa_reference_consuming = sa_cigar_counts['M'] + sa_cigar_counts['D']
-                
-                if leading_sc_int > trailing_sc_int:
-                    mt_breakend_end = -1
-                    nuc_breakend_1 = int(sa_pos)
-                else:
-                    mt_breakend_start = -1
-                    nuc_breakend_1 = int(sa_pos) + sa_reference_consuming
-                    
-                new_row_data = [sa_chrom, nuc_breakend_1, -1, mt_breakend_start, mt_breakend_end]
-                print(new_row_data)
-
-            elif len(splits) == 2:
-                ## first check if both splits to same chrom -- if not skip
-                sa_chrom1, *_ = splits[0].split(",")
-                sa_chrom2, *_ = splits[0].split(",")
-
-                if sa_chrom1 == sa_chrom2:
-                    nuclear_intervals = []
-
-                    for sa in splits:
-
-                        sa_chrom, sa_pos, sa_strand, sa_cigar, *_ = sa.split(",")
-                        
-                        sa_cigar_counts = get_cigar_counts(sa_cigar)
-                        sa_reference_consuming = sa_cigar_counts['M'] + sa_cigar_counts['D']
-                        sa_start_pos = int(sa_pos)
-                        sa_end_pos = int(sa_pos) + sa_reference_consuming
-
-                        nuclear_intervals.append((sa_chrom, sa_start_pos, sa_end_pos))
-                        print((sa_chrom, sa_start_pos, sa_end_pos))
-
-                    nuc_breakend_1  = min([end for _, start, end in nuclear_intervals])
-                    nuc_breakend_2 = max([start for _, start, end in nuclear_intervals])
-
-                    new_row_data = [sa_chrom1, nuc_breakend_1, nuc_breakend_2, mt_breakend_start, mt_breakend_end]
-                    print(new_row_data)
-                else:
-                    continue
-
-            elif len(splits) > 2:
-                continue
-
-            ### add row to df 
-            df.loc[len(df)] = new_row_data 
+## process the last read pair
+junctions = process_read_group(read_group, fw)
+if junctions:
+    df.loc[len(df)] = junctions
 
 
 df_collapsed = df.groupby(df.columns.tolist(), dropna=False).size().reset_index(name='read_count')
-df_collapsed = df_collapsed[(df_collapsed['read_count'] >= int(args.minsupport)) & (df_collapsed['mt_start'] != 0) & (df_collapsed['mt_end'] != 16569)]
-df_collapsed.to_csv(output_prefix + '.numts.SA.tsv', sep='\t', index=False)
+df_collapsed_filt = df_collapsed[(df_collapsed['read_count'] >= int(args.minsupport))]
+
+df_collapsed.to_csv(output_prefix + '.numts.SA.raw.tsv', sep='\t', index=False)
+df_collapsed_filt.to_csv(output_prefix + '.numts.SA.tsv', sep='\t', index=False)

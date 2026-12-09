@@ -188,11 +188,10 @@ process NUMT_DETECTION_MTDNA_INSERTIONS_BLAST_CHECK {
     """
 }
 
-
-process NUMT_DETECTION_SUPPLEMENTARY {
-
-    publishDir "${params.outdir}/${sample_id}/numts/", pattern: "*.{bam,bai,txt,tsv}", mode: 'copy'
-    container params.python
+process NUMT_DETECTION_SUPPLEMENTARY_SELECT {
+    
+    //publishDir "${params.outdir}/${sample_id}/numts/", pattern: "*.{bam}", mode: 'copy'
+    container params.samtools
     tag "${sample_id}"
 
     input:
@@ -200,14 +199,37 @@ process NUMT_DETECTION_SUPPLEMENTARY {
     tuple path(ref), path(ref_index)
 
     output:
-    // tuple val(sample_id), path("${sample_id}.numts.SA.bam"), emit:bam
+    tuple val(sample_id), path("${sample_id}.SA_filtered.sortedbyname.bam"), emit: bam
+
+    script:
+    """
+    set -euo pipefail
+
+    samtools view -u -e '([SA]=~"chrM") || (rname == "chrM" && [SA])' -@${task.cpus} --reference ${ref} ${input_cram} | samtools sort -n -@${task.cpus} -o ${sample_id}.SA_filtered.sortedbyname.bam
+    """
+}
+
+
+process NUMT_DETECTION_SUPPLEMENTARY_CALL {
+
+    publishDir "${params.outdir}/${sample_id}/numts/", pattern: "*.{bam,tsv}", mode: 'copy'
+    container params.python
+    tag "${sample_id}"
+
+    input:
+    tuple val(sample_id), path(bam_sorted_by_name)
+    tuple path(ref), path(ref_index)
+
+    output:
+    path("${sample_id}.numts.SA.bam")
+    path("${sample_id}.numts.SA.raw.tsv")
     path("${sample_id}.numts.SA.tsv")
 
     script:
     """
     set -euo pipefail
 
-    numt_detection_sa.py -i ${input_cram} -o ${sample_id} -r ${ref} -m ${params.numt_split_minsupport}
+    numt_detection_sa.py -i ${bam_sorted_by_name} -o ${sample_id} -r ${ref} -m ${params.numt_split_minsupport}
 
     """
 }
