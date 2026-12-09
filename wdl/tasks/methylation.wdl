@@ -11,7 +11,8 @@ task meth_freq_ont {
   }
 
   Int threads = 2
-  Int mem_gb = 8
+  Int mem_gb = 4
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -37,6 +38,7 @@ task meth_freq_ont {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/ont-modkit:0.5.0--hcdda2d0_2"
@@ -55,7 +57,8 @@ task meth_freq_pb {
   }
 
   Int threads = 2
-  Int mem_gb = 8
+  Int mem_gb = 4
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -75,6 +78,7 @@ task meth_freq_pb {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/pb-cpg-tools:3.0.0--h9ee0642_0"

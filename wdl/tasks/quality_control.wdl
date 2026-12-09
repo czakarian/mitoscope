@@ -7,8 +7,9 @@ task mt_coverage {
         File input_bam_index
     }
 
-    Int threads = 2
-    Int mem_gb = 8
+    Int threads = 1
+    Int mem_gb = 2
+    Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
     command <<<
         set -euo pipefail
@@ -24,6 +25,7 @@ task mt_coverage {
     runtime {
         cpu: threads
         memory: mem_gb + " GB"
+        disks: "local-disk " + disk_size + " SSD"
         preemptible: 1
         maxRetries: 1
         docker: "quay.io/biocontainers/mosdepth:0.3.8--hd299d5a_0" 
@@ -42,7 +44,7 @@ task nuclear_coverage {
 
     Int threads = 4
     Int mem_gb = 8
-    Int disk_size = ceil(size(input_bam, "GB") * 4)
+    Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
     command <<<
         set -euo pipefail

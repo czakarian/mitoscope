@@ -13,7 +13,8 @@ task mt_assembly {
   }
 
   Int threads = 2
-  Int mem_gb = 8
+  Int mem_gb = 4
+  Int disk_size = ceil(size(filtered_fastq, "GB") * 4 + 10)
   
   Map[String, String] presets = {
     "ont": "--nano-hq",
@@ -96,6 +97,7 @@ task mt_assembly {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "czakarian/mitoscope-flye_seqtk:1.0"

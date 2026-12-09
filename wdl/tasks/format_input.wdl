@@ -9,8 +9,8 @@ task aligned_bam_to_fastq {
   }
 
   Int threads = 2
-  Int mem_gb = 8
-  Int disk_size = ceil(size(bam_file, "GB") * 4)
+  Int mem_gb = 4
+  Int disk_size = ceil(size(bam_file, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -46,8 +46,8 @@ task compress_fastq {
   }
 
   Int threads = 2
-  Int mem_gb = 8
-  Int disk_size = ceil(size(fastq_file, "GB") * 4)
+  Int mem_gb = 4
+  Int disk_size = ceil(size(fastq_file, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail

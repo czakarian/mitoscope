@@ -10,8 +10,9 @@ task kmer_selection {
     Int min_kmer_count
   }
 
-  Int threads = 4
+  Int threads = 2
   Int mem_gb = 8
+  Int disk_size = ceil(size(fastq_file, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -33,6 +34,7 @@ task kmer_selection {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/kmc:3.2.1--hf1761c0_2"
@@ -51,6 +53,7 @@ task align_to_ref {
 
   Int threads = 4
   Int mem_gb = 8
+  Int disk_size = ceil(size(fastq_file, "GB") * 4 + 10)
 
   Map[String, String] presets = {
     "ont": "map-ont",
@@ -72,6 +75,7 @@ task align_to_ref {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/minimap2:2.24--h7132678_1"
@@ -88,6 +92,7 @@ task sam_to_bam {
 
   Int threads = 2
   Int mem_gb = 4
+  Int disk_size = ceil(size(sam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -105,6 +110,7 @@ task sam_to_bam {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/samtools:1.21--h96c455f_1"
@@ -126,7 +132,8 @@ task filter_numts {
   }
 
   Int threads = 1
-  Int mem_gb = 4
+  Int mem_gb = 16
+  Int disk_size = ceil(size(bam_file, "GB") * 4 + 10)
 
   String methylation_flag = if skip_methylation then "--skip-methylation" else ""
 
@@ -153,6 +160,7 @@ task filter_numts {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "czakarian/mitoscope-python:1.0"
@@ -169,7 +177,8 @@ task filtered_bam_to_fastq {
   }
 
   Int threads = 2
-  Int mem_gb = 8
+  Int mem_gb = 4
+  Int disk_size = ceil(size(bam_file, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -184,6 +193,7 @@ task filtered_bam_to_fastq {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/samtools:1.21--h96c455f_1"

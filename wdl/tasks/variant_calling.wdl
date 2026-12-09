@@ -19,8 +19,9 @@ task baldur {
     Int max_indel_base_qual
   }
 
-  Int threads = 4
+  Int threads = 2
   Int mem_gb = 8
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -49,6 +50,7 @@ task baldur {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "czakarian/mitoscope-baldur:1.0"
@@ -109,7 +111,7 @@ task run_vep {
         File gnomad_vcf_index
     }
 
-    Int threads = 2
+    Int threads = 1
     Int mem_gb = 2
 
     command <<<
@@ -299,7 +301,8 @@ task sniffles {
   }
 
   Int threads = 2
-  Int mem_gb = 8
+  Int mem_gb = 4
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -323,6 +326,7 @@ task sniffles {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/sniffles:2.8.0--pyhdfd78af_1"
@@ -341,7 +345,7 @@ task filter_sniffles {
   }
 
   Int threads = 1
-  Int mem_gb = 4
+  Int mem_gb = 2
 
   command <<<
     set -euo pipefail
@@ -378,7 +382,8 @@ task mutserve {
   }
 
   Int threads = 2
-  Int mem_gb = 4
+  Int mem_gb = 8
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -398,6 +403,7 @@ task mutserve {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "quay.io/biocontainers/mutserve:2.0.3--hdfd78af_0"
@@ -420,7 +426,8 @@ task read_variant_matrix {
   }
 
   Int threads = 1
-  Int mem_gb = 4
+  Int mem_gb = 8
+  Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
   command <<<
     set -euo pipefail
@@ -444,6 +451,7 @@ task read_variant_matrix {
   runtime {
     cpu: threads
     memory: mem_gb + " GB"
+    disks: "local-disk " + disk_size + " SSD"
     preemptible: 1
     maxRetries: 1
     docker: "czakarian/mitoscope-python:1.0"

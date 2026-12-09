@@ -38,7 +38,7 @@ task make_blast_dbs {
         File mt_ref_rotated
     }
 
-    Int threads = 2
+    Int threads = 1
     Int mem_gb = 4
 
     command <<<
@@ -81,7 +81,7 @@ task numt_detection_sniffles {
 
     Int threads = 4
     Int mem_gb = 8
-    Int disk_size = ceil(size(input_bam, "GB") * 4)
+    Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
     command <<<
         set -euo pipefail
@@ -147,8 +147,8 @@ task numt_detection_insertions_blast {
         File blast_db_tar
     }
 
-    Int threads = 2
-    Int mem_gb = 4
+    Int threads = 1
+    Int mem_gb = 2
 
     command <<<
         set -euo pipefail
@@ -311,7 +311,7 @@ task numt_detection_supplementary_select {
 
     Int threads = 4
     Int mem_gb = 8
-    Int disk_size = ceil(size(input_bam, "GB") * 4)
+    Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
     command <<<
         set -euo pipefail
@@ -345,8 +345,8 @@ task numt_detection_supplementary_call {
     }
 
     Int threads = 1
-    Int mem_gb = 4
-    Int disk_size = ceil(size(input_bam, "GB") * 4)
+    Int mem_gb = 2
+    Int disk_size = ceil(size(input_bam, "GB") * 4 + 10)
 
     command <<<
         set -euo pipefail
