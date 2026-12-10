@@ -371,7 +371,7 @@ workflow mitoscope {
             input:
               py_script = script_numt_circos_py,
               sample_id = sample_id,
-              blast_file = numt_detection_mtdna_insertions_blast_check.blast_output,
+              tsv_file = numt_detection_mtdna_insertions_blast_check.tsv_output,
               circos_bed = circos_bed,
         }
 

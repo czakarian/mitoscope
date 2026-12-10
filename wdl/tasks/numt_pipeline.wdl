@@ -270,7 +270,7 @@ task numt_detection_plot {
     input {
         File py_script
         String sample_id
-        File blast_file
+        File tsv_file
         File circos_bed
     }
 
@@ -284,7 +284,7 @@ task numt_detection_plot {
         export MPLCONFIGDIR="/tmp/mplconfig"
         mkdir -p $MPLCONFIGDIR
 
-        python3 ~{py_script} -i ~{blast_file} -o "~{sample_id}.numts.INS.circos.png" -b ~{circos_bed}
+        python3 ~{py_script} -i ~{tsv_file} -o "~{sample_id}.numts.INS.circos.png" -b ~{circos_bed}
     >>>
 
     output {
