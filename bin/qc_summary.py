@@ -33,7 +33,11 @@ avg_length = read_lengths.mean()
 med_length = np.median(read_lengths)
 
 # == Haplogroup ===
-haplogroup = pd.read_csv(args.haplogroup_file, sep ='\t').iloc[0,1]
+haplogroup_df = pd.read_csv(args.haplogroup_file, sep ='\t')
+if len(haplogroup_df) == 0:
+    haplogroup = 'missing_haplogroup'
+else:
+    haplogroup = haplogroup_df.iloc[0,1]
 
 # === Methylation stats ===
 # meth_df = pd.read_csv(args.meth_file, sep="\t")
