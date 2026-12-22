@@ -15,8 +15,7 @@
 ##INFO=<ID=DiseaseStatus,Number=A,Type=String,Description="Disease Association Status">
 ##INFO=<ID=HGFL,Number=A,Type=String,Description="Haplogroups with high variant frequency (HG:count/percent) in full length sequences">
 ##bcftools_normVersion=1.21+htslib-1.21
-##bcftools_normCommand=norm --force -cx -f /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/MT.fasta --multiallelics -any /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/annotations/mitomap//disease.vcf; Date=Thu Sep 17 15:47:37 2026
-##bcftools_normCommand=norm -cx -f /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/MT.fasta --atomize --atom-overlaps . -Oz -o /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/annotations/mitomap//disease.norm.vcf; Date=Thu Sep 17 15:47:37 2026
+##bcftools_normCommand=norm --force -cx -f /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/MT.fasta --multiallelics -any -Oz -o /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/annotations/mitomap//disease.norm.vcf /net/nwgc/vol1/home/czaka/tools/mitoscope/resources/annotations/mitomap//disease.vcf; Date=Tue Dec 22 11:23:53 2026
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
 MT	72	.	T	C	.	.	AC=1169;AF=1.7499;aachange=noncoding;homoplasmy=nr;heteroplasmy=nr;PubmedIDs=37793469;Disease=Protective-factor-for-stroke-risk-(hg-V);DiseaseStatus=Reported;HGFL=HV0:241/91.29|HV2:42/56.76|V1:114/82.61|V10:25/89.29|V12:9/90.00|V13:12/100.00|V15:14/87.50|V16:19/100.00|V18:21/95.45|V2:46/90.20|V22:20/95.24|V25:26/89.66|V3:48/90.57|V5:12/100.00|V7:94/81.74|V8:14/87.50|V9:25/75.76
 MT	114	.	C	T	.	.	AC=275;AF=0.4117;aachange=noncoding;homoplasmy=+;heteroplasmy=-;PubmedIDs=19290059;Disease=BD-associated;DiseaseStatus=Reported;HGFL=H8:44/61.97
@@ -78,8 +77,7 @@ MT	955	.	A	C	.	.	AC=2;AF=0.003;homoplasmy=-;heteroplasmy=+;PubmedIDs=33504965;Di
 MT	955	.	AC	A	.	.	AC=66;AF=0.0988;homoplasmy=+;heteroplasmy=-;PubmedIDs=18851951;Disease=Possibly-DEAF-associated;DiseaseStatus=Reported
 MT	955	.	A	AC	.	.	AC=409;AF=0.6123;homoplasmy=+;heteroplasmy=-;PubmedIDs=18851951;Disease=Possibly-DEAF-associated;DiseaseStatus=Reported
 MT	961	.	T	C	.	.	AC=617;AF=0.9236;homoplasmy=+;heteroplasmy=-;PubmedIDs=7550368;Disease=DEAF+-possibly-LVNC-associated;DiseaseStatus=Unclear;HGFL=L6:30/93.75|M44:12/100.00
-MT	961	.	T	C	.	.	AC=0;AF=0;homoplasmy=+;heteroplasmy=+;PubmedIDs=8104867;Disease=DEAF-/-AD-associated-/-intellectual-disability;DiseaseStatus=Reported-[LB];HGFL=.
-MT	961	.	T	TC	.	.	AC=0;AF=0;homoplasmy=+;heteroplasmy=+;PubmedIDs=8104867;Disease=DEAF-/-AD-associated-/-intellectual-disability;DiseaseStatus=Reported-[LB];HGFL=.
+MT	961	.	T	CC	.	.	AC=0;AF=0;homoplasmy=+;heteroplasmy=+;PubmedIDs=8104867;Disease=DEAF-/-AD-associated-/-intellectual-disability;DiseaseStatus=Reported-[LB];HGFL=.
 MT	961	.	T	G	.	.	AC=236;AF=0.3533;homoplasmy=+;heteroplasmy=-;PubmedIDs=15286157;Disease=Possibly-DEAF-associated;DiseaseStatus=Unclear;HGFL=H11:235/87.04
 MT	961	.	T	TC	.	.	AC=1;AF=0.0015;homoplasmy=+;heteroplasmy=-;PubmedIDs=14681830;Disease=DEAF;DiseaseStatus=Unclear
 MT	988	.	G	A	.	.	AC=58;AF=0.0868;homoplasmy=nr;heteroplasmy=nr;PubmedIDs=20353758;Disease=Possible-DEAF-risk-factor;DiseaseStatus=Reported
@@ -254,11 +252,7 @@ MT	3833	.	T	A	.	.	AC=0;AF=0;aachange=L176Q;homoplasmy=+;heteroplasmy=-;PubmedIDs
 MT	3861	.	A	C	.	.	AC=0;AF=0;aachange=W185C;homoplasmy=-;heteroplasmy=+;PubmedIDs=27155156;Disease=SNHL-+-neurodevelopmental-delay;DiseaseStatus=Reported
 MT	3866	.	T	C	.	.	AC=240;AF=0.3593;aachange=I187T;homoplasmy=nr;heteroplasmy=nr;PubmedIDs=20176558;Disease=LHON-+-limb-claudication;DiseaseStatus=Reported-/-possibly-synergistic
 MT	3890	.	G	A	.	.	AC=1;AF=0.0015;aachange=R195Q;homoplasmy=-;heteroplasmy=+;PubmedIDs=18504678;Disease=Progressive-Encephalomyopathy-/-Leigh-Syndrome-/-Optic-Atrophy;DiseaseStatus=Cfrm-[LP]
-MT	3902	.	A	G	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
-MT	3904	.	C	A	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
-MT	3905	.	T	A	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
-MT	3906	.	T	G	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
-MT	3908	.	C	T	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
+MT	3902	.	ACCTTGC	GCAAGGT	.	.	AC=0;AF=0;aachange=DLA-GKV;homoplasmy=-;heteroplasmy=+;PubmedIDs=10775530;Disease=EXIT+myalgia-/-severe-LA+cardiac-/-3-MGA-aciduria-/-nephropathy+deafness+diabetes;DiseaseStatus=Cfrm-[LP]
 MT	3911	.	A	G	.	.	AC=0;AF=0;aachange=E202G;homoplasmy=-;heteroplasmy=+;PubmedIDs=34089464;Disease=Multisystemic-disorder-with-SNHL-and-neurodevelopmental-delay;DiseaseStatus=Reported
 MT	3919	.	T	C	.	.	AC=0;AF=0;aachange=S205P;homoplasmy=+;heteroplasmy=-;PubmedIDs=27177320;Disease=LHON;DiseaseStatus=Reported
 MT	3945	.	C	A	.	.	AC=0;AF=0;aachange=I213M;homoplasmy=nr;heteroplasmy=nr;PubmedIDs=28862604;Disease=Leigh-like-phenotype;DiseaseStatus=Reported
@@ -502,7 +496,7 @@ MT	7396	.	GC	G	.	.	AC=0;AF=0;aachange=frameshift;homoplasmy=-;heteroplasmy=+;Pub
 MT	7443	.	A	G	.	.	AC=1;AF=0.0015;aachange=Term514G;homoplasmy=+;heteroplasmy=-;PubmedIDs=10577941;Disease=DEAF;DiseaseStatus=Reported-[VUS]
 MT	7444	.	G	A	.	.	AC=238;AF=0.3563;aachange=Term514K;homoplasmy=+;heteroplasmy=-;PubmedIDs=8060346;Disease=LHON-/-SNHL-/-DEAF-modulator;DiseaseStatus=Reported-[LB];HGFL=V7:113/98.26
 MT	7445	.	A	C	.	.	AC=17;AF=0.0254;aachange=Term514S;homoplasmy=+;heteroplasmy=-;PubmedIDs=10577941;Disease=DEAF;DiseaseStatus=Reported-[VUS]
-MT	7445	.	A	G	.	.	AC=1;AF=0.0015;homoplasmy=+;heteroplasmy=+;PubmedIDs=8019558;Disease=SNHL;DiseaseStatus=Cfrm-[P]
+MT	7445	.	A	G	.	.	AC=1;AF=0.0015;aachange;homoplasmy=+;heteroplasmy=+;PubmedIDs=8019558;Disease=SNHL;DiseaseStatus=Cfrm-[P]
 MT	7445	.	A	T	.	.	AC=4;AF=0.006;aachange=.;homoplasmy=+;heteroplasmy=-;PubmedIDs=18639500;Disease=SNHL;DiseaseStatus=Reported-[VUS]
 MT	7451	.	A	T	.	.	AC=0;AF=0;homoplasmy=-;heteroplasmy=+;PubmedIDs=23696415;Disease=CPEO+ptosis;DiseaseStatus=Reported
 MT	7453	.	G	A	.	.	AC=0;AF=0;homoplasmy=+;heteroplasmy=+;PubmedIDs=22453297;Disease=Fatal-neonatal-lactic-acidosis-/-Neonatal-lactic-acidosis+-exercise-intolerance+-mild-ID;DiseaseStatus=Cfrm-[LP]
@@ -675,8 +669,7 @@ MT	8975	.	T	C	.	.	AC=24;AF=0.0359;aachange=L150P;homoplasmy=nr;heteroplasmy=nr;P
 MT	8989	.	G	C	.	.	AC=0;AF=0;aachange=A155P;homoplasmy=-;heteroplasmy=+;PubmedIDs=23266623;Disease=NARP-syndrome;DiseaseStatus=Reported
 MT	8993	.	T	C	.	.	AC=2;AF=0.003;aachange=L156P;homoplasmy=-;heteroplasmy=+;PubmedIDs=8395787;Disease=NARP-/-Leigh-Disease-/-MILS-/-ATP6/8-deficiency-/-other;DiseaseStatus=Cfrm-[P]
 MT	8993	.	T	G	.	.	AC=6;AF=0.009;aachange=L156R;homoplasmy=+;heteroplasmy=+;PubmedIDs=2137962;Disease=NARP-/-Leigh-Disease-/-MILS-/-ATP6/8-deficiency-/-other;DiseaseStatus=Cfrm-[P]
-MT	8993	.	T	C	.	.	AC=0;AF=0;aachange=L156P;homoplasmy=+;heteroplasmy=+;PubmedIDs=32652755;Disease=Developmental-delay-&-myopathy;DiseaseStatus=Cfrm-[LP]
-MT	8994	.	G	A	.	.	AC=0;AF=0;aachange=L156P;homoplasmy=+;heteroplasmy=+;PubmedIDs=32652755;Disease=Developmental-delay-&-myopathy;DiseaseStatus=Cfrm-[LP]
+MT	8993	.	TG	CA	.	.	AC=0;AF=0;aachange=L156P;homoplasmy=+;heteroplasmy=+;PubmedIDs=32652755;Disease=Developmental-delay-&-myopathy;DiseaseStatus=Cfrm-[LP]
 MT	8999	.	T	C	.	.	AC=9;AF=0.0135;aachange=V158A;homoplasmy=+;heteroplasmy=-;PubmedIDs=30763462;Disease=Patient-with-suspected-mitochondrial-disease;DiseaseStatus=Reported
 MT	9005	.	T	C	.	.	AC=2;AF=0.003;aachange=L160P;homoplasmy=.;heteroplasmy=.;PubmedIDs=40112238;Disease=ATP6/8-deficiency;DiseaseStatus=Reported
 MT	9008	.	C	G	.	.	AC=2;AF=0.003;aachange=T161S;homoplasmy=nr;heteroplasmy=nr;PubmedIDs=32858252;Disease=Suspected-mito-disease;DiseaseStatus=Reported
